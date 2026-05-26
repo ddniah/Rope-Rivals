@@ -2,7 +2,8 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Cấm zoom trên điện thoại để game không bị giật lag khi chạm -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Rope Rivals - WebRTC Online</title>
     <!-- THƯ VIỆN PEERJS CHO PHÉP KẾT NỐI ONLINE TRỰC TIẾP GIỮA 2 NGƯỜI CHƠI -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.1/peerjs.min.js"></script>
@@ -12,13 +13,18 @@
             margin: 0; padding: 0; background-color: #1a252f; color: white;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex; justify-content: center; align-items: center;
-            height: 100vh; overflow: hidden; user-select: none;
+            height: 100vh; width: 100vw; overflow: hidden; user-select: none;
+            /* Ngăn chặn các hành động chạm vuốt mặc định của trình duyệt web trên đt */
+            touch-action: none; 
         }
+        
+        /* Gắn kích thước cứng, sau đó dùng JS scale để responsive */
         #game-container {
             position: relative; width: 1400px; height: 600px;
             background-color: #34495e; border: 4px solid #ecf0f1;
             border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
             overflow: hidden;
+            transform-origin: center center;
         }
         canvas { display: block; border-radius: 6px; }
 
@@ -41,6 +47,7 @@
             cursor: pointer; border: none; font-weight: bold; transition: 0.2s;
         }
         .mode-btn:hover { transform: scale(1.05); }
+        .mode-btn:active { transform: scale(0.95); }
         .btn-yellow { background-color: #f1c40f; color: #2c3e50; box-shadow: 0 5px 0 #d35400; }
         .btn-blue { background-color: #3498db; color: white; box-shadow: 0 5px 0 #2980b9; }
         .btn-green { background-color: #2ecc71; color: white; box-shadow: 0 5px 0 #27ae60; }
@@ -92,21 +99,26 @@
             justify-content: space-between; align-items: center; padding: 5px;
             box-sizing: border-box; border: 3px solid #7f8c8d;
             box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: all 0.1s ease-in-out; gap: 4px;
+            cursor: pointer; /* Hiệu ứng ngón tay khi rê chuột */
         }
+        .card:active { transform: scale(0.95); } /* Hiệu ứng nhấn cho cảm ứng */
+        
         .card.active {
             transform: translateY(-15px) scale(1.1);
             border-color: #f1c40f !important;
             box-shadow: 0 10px 20px rgba(241, 196, 15, 0.6); z-index: 10;
         }
         .card-cost { font-size: 14px; font-weight: bold; padding: 3px 6px; border-radius: 12px; width: 90%; text-align: center; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2); }
-        .card-icon { font-size: 38px; filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.2)); }
-        .card-name { font-size: 11px; font-weight: 900; text-align: center; text-transform: uppercase; line-height: 1.2; word-break: break-word; padding-bottom: 2px; }
+        .card-icon { font-size: 38px; filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.2)); pointer-events: none;}
+        .card-name { font-size: 11px; font-weight: 900; text-align: center; text-transform: uppercase; line-height: 1.2; word-break: break-word; padding-bottom: 2px; pointer-events: none;}
         
         /* Thẻ úp (Dùng cho đối thủ khi chơi Online) */
         .card-hidden {
             background: linear-gradient(45deg, #2c3e50, #34495e);
             border: 3px solid #7f8c8d; display: flex; justify-content: center; align-items: center;
+            cursor: default;
         }
+        .card-hidden:active { transform: none; }
         .card-hidden::after { content: '?'; font-size: 40px; color: rgba(255,255,255,0.2); font-weight: bold; }
 
         /* --- MÀN HÌNH GAME OVER --- */
@@ -115,7 +127,7 @@
             background: rgba(0,0,0,0.85); display: none; flex-direction: column;
             justify-content: center; align-items: center; z-index: 30;
         }
-        #winner-text { font-size: 56px; margin-bottom: 30px; font-weight: bold; text-transform: uppercase; text-shadow: 0 0 20px currentColor;}
+        #winner-text { font-size: 56px; margin-bottom: 30px; font-weight: bold; text-transform: uppercase; text-shadow: 0 0 20px currentColor; text-align: center;}
 
         /* --- CSS CHO MÀN HÌNH DRAFT (CẤM/CHỌN) --- */
         #draft-screen {
@@ -149,6 +161,7 @@
         .draft-center { display: grid; grid-template-columns: repeat(10, 1fr); gap: 20px 10px; justify-items: center; }
         .draft-card { cursor: pointer; transform: scale(0.9); transition: 0.1s; }
         .draft-card:hover { transform: scale(1.05); z-index: 5; border-color: white !important;}
+        .draft-card:active { transform: scale(0.95); }
         .draft-card.disabled { filter: grayscale(100%); opacity: 0.2; cursor: not-allowed; transform: scale(0.85); }
 
         #draft-info-panel {
@@ -170,7 +183,7 @@
         #countdown-text {
             font-size: 150px; font-weight: 900; color: #f1c40f;
             text-shadow: 0 0 30px rgba(241, 196, 15, 0.8), 5px 5px 0 #d35400;
-            animation: pulse 1s infinite;
+            animation: pulse 1s infinite; text-align: center;
         }
         @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
 
@@ -213,8 +226,8 @@
     <div id="p1-hud" class="hud">Năng lượng (P1): <span id="p1-energy" class="energy-val">0</span></div>
     <div id="p2-hud" class="hud">Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span></div>
 
-    <div id="p1-hint" class="controls-hint">P1: Chọn [A][D] | Thả [Q]</div>
-    <div id="p2-hint" class="controls-hint">P2: Chọn [🡄][🡆] | Thả [M]</div>
+    <div id="p1-hint" class="controls-hint">P1: Bấm thẻ để Chọn | Bấm lại để Thả</div>
+    <div id="p2-hint" class="controls-hint">P2: Bấm thẻ để Chọn | Bấm lại để Thả</div>
 
     <div id="p1-hand-container" class="hand-container"></div>
     <div id="p2-hand-container" class="hand-container"></div>
@@ -231,6 +244,8 @@
         </div>
 
         <button class="mode-btn btn-gray" onclick="window.openLibrary()" style="margin-top: 30px; font-size: 18px;">📖 THƯ VIỆN THÚ</button>
+        
+        <div style="margin-top: 20px; font-size: 12px; color: #7f8c8d;">Gợi ý: Xoay ngang điện thoại để trải nghiệm tốt nhất</div>
     </div>
 
     <!-- MODAL ONLINE -->
@@ -320,6 +335,36 @@
 
 <script>
     // ==========================================
+    // 0. HỆ THỐNG CO GIÃN ĐÁP ỨNG MỌI MÀN HÌNH (RESPONSIVE)
+    // ==========================================
+    function resizeGame() {
+        const container = document.getElementById('game-container');
+        const windowWidth = window.innerWidth;
+        const windowHeight = window.innerHeight;
+        
+        // Kích thước gốc của game là 1400x600
+        const targetRatio = 1400 / 600;
+        const currentRatio = windowWidth / windowHeight;
+        
+        let scaleFactor;
+        
+        if (currentRatio > targetRatio) {
+            // Màn hình quá rộng (hoặc điện thoại xoay ngang) -> Scale theo chiều cao
+            scaleFactor = (windowHeight * 0.98) / 600; // Để lại 2% viền cho đẹp
+        } else {
+            // Màn hình quá hẹp (điện thoại dọc) -> Scale theo chiều rộng
+            scaleFactor = (windowWidth * 0.98) / 1400;
+        }
+        
+        container.style.transform = `scale(${scaleFactor})`;
+    }
+
+    // Gọi hàm mỗi khi đổi kích thước cửa sổ hoặc xoay màn hình điện thoại
+    window.addEventListener('resize', resizeGame);
+    window.addEventListener('orientationchange', () => setTimeout(resizeGame, 100));
+    resizeGame(); // Chạy lần đầu tiên
+
+    // ==========================================
     // 1. KHỞI TẠO DỮ LIỆU ĐỘNG VẬT
     // ==========================================
     const ANIMAL_DATA = {
@@ -386,12 +431,10 @@
         document.getElementById('create-room-box').style.display = 'block';
         document.getElementById('join-room-box').style.display = 'none';
         
-        // Tạo mã ngẫu nhiên 4 số
         currentRoomId = Math.floor(1000 + Math.random() * 9000).toString();
         document.getElementById('host-room-code').innerText = currentRoomId;
         myPlayerNum = 1; 
         
-        // Cú pháp prefix 'roperivals-' giúp tránh trùng lặp ID chung trên mạng PeerJS
         peer = new Peer('roperivals-' + currentRoomId);
         
         peer.on('open', (id) => {
@@ -402,7 +445,6 @@
             conn = connection;
             setupConnection();
             
-            // Khi Guest kết nối thành công, bắt đầu Game
             document.getElementById('online-modal').style.display = 'none';
             setupOnlineGameUI();
             startDrafting(true);
@@ -428,10 +470,9 @@
         if (code.length !== 4) return;
         
         myPlayerNum = 2;
-        peer = new Peer(); // Guest tạo ID ngẫu nhiên
+        peer = new Peer(); 
 
         peer.on('open', (id) => {
-            // Kết nối vào Host
             conn = peer.connect('roperivals-' + code);
             
             conn.on('open', () => {
@@ -464,37 +505,26 @@
         });
     }
 
-    // --- HÀM XỬ LÝ DỮ LIỆU TỪ MẠNG NHẬN VỀ ---
     function handleNetworkData(data) {
-        // Đồng bộ chọn bài (Drafting)
         if (data.type === 'PICK') {
             applyPick(data.animal, data.playerNum);
         }
-        
-        // Đồng bộ con trỏ chọn bài
         if (data.type === 'CURSOR') {
             let p = data.playerNum === 1 ? p1 : p2;
             p.cursor = data.cursor;
             renderHands();
         }
-
-        // Đồng bộ hành động thả thú
         if (data.type === 'SPAWN') {
             trySpawn(data.playerNum, data.cursor, true);
         }
-
-        // Host gửi trạng thái Dây kéo liên tục để sửa sai số
         if (data.type === 'SYNC') {
             let diff = data.ropePos - ropePosition;
             if (Math.abs(diff) > 5) {
-                ropePosition += diff * 0.1; // Nội suy để kéo dây mượt mà
+                ropePosition += diff * 0.1; 
             }
-            // Khắc phục sai số năng lượng
             if (Math.abs(data.p1Energy - p1.energy) > 5) p1.energy = data.p1Energy;
             if (Math.abs(data.p2Energy - p2.energy) > 5) p2.energy = data.p2Energy;
         }
-
-        // Host báo lệnh khởi động lại game
         if (data.type === 'RESTART') {
             window.resetGame(data.backToDraft, false);
         }
@@ -513,10 +543,10 @@
             'Năng lượng (MÁY): <span id="p2-energy" class="energy-val">0</span>' : 
             'Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span>';
         
-        document.getElementById('p1-hint').innerText = 'P1: Chọn [A][D] | Thả [Q]';
+        document.getElementById('p1-hint').innerText = 'P1: Bấm thẻ để Chọn | Bấm lại để Thả';
         document.getElementById('p2-hint').innerText = (mode === 'ai') ? 
             'MÁY (AI) Đang Tự Động Triển Khai' : 
-            'P2: Chọn [🡄][🡆] | Thả [M]';
+            'P2: Bấm thẻ để Chọn | Bấm lại để Thả';
 
         startDrafting(true);
     };
@@ -530,13 +560,12 @@
         document.getElementById('draft-p2-title').innerText = 'Đội Player 2';
         document.getElementById('p2-hud').innerHTML = 'Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span>';
         
-        // Cả 2 người chơi đều dùng phím A, D, Q trên máy của mình
         if (myPlayerNum === 1) {
-            document.getElementById('p1-hint').innerText = 'BẠN (P1): Chọn [A][D] | Thả [Q]';
+            document.getElementById('p1-hint').innerText = 'BẠN (P1): Bấm thẻ để Chọn | Bấm lại để Thả';
             document.getElementById('p2-hint').innerText = 'ĐỐI THỦ (P2)';
         } else {
             document.getElementById('p1-hint').innerText = 'ĐỐI THỦ (P1)';
-            document.getElementById('p2-hint').innerText = 'BẠN (P2): Chọn [A][D] | Thả [Q]';
+            document.getElementById('p2-hint').innerText = 'BẠN (P2): Bấm thẻ để Chọn | Bấm lại để Thả';
         }
         
         if (myPlayerNum === 2) {
@@ -586,8 +615,9 @@
                 <div class="card-name">${type}</div>
             `;
             
-            // Tooltips
+            // Xử lý Tooltip trên PC (Mouse) và Bấm trên Mobile
             card.onmouseenter = (e) => {
+                // Trên đt không có chuột, hàm này có thể vô dụng, nhưng giữ lại cho PC
                 const panel = document.getElementById('draft-info-panel');
                 panel.style.display = 'block';
                 document.getElementById('info-icon').innerText = data.icon;
@@ -608,6 +638,7 @@
             };
             card.onmouseleave = () => { document.getElementById('draft-info-panel').style.display = 'none'; };
 
+            // CLICK / TAP ĐỂ CHỌN BÀI
             if (!isPicked) card.onclick = () => window.pickAnimal(type);
             pool.appendChild(card);
         });
@@ -642,10 +673,9 @@
 
     window.pickAnimal = (type) => {
         if (gameMode === 'online') {
-            if (myPlayerNum !== draftTurn) return; // Chặn nếu chưa tới lượt
-            
-            applyPick(type, myPlayerNum); // Áp dụng cho máy mình
-            conn.send({ type: 'PICK', animal: type, playerNum: myPlayerNum }); // Báo cho bạn bè
+            if (myPlayerNum !== draftTurn) return; 
+            applyPick(type, myPlayerNum); 
+            conn.send({ type: 'PICK', animal: type, playerNum: myPlayerNum }); 
         } else {
             if (isAIPicking) return;
             applyPick(type, draftTurn);
@@ -678,7 +708,7 @@
     }
 
     // ==========================================
-    // 6. QUẢN LÝ TAY BÀI & THAO TÁC (GAMEPLAY)
+    // 6. QUẢN LÝ TAY BÀI & THAO TÁC CẢM ỨNG
     // ==========================================
     function randomAnimal(playerNum) {
         const deck = playerNum === 1 ? p1Deck : p2Deck;
@@ -695,6 +725,7 @@
         const createCards = (player, containerId, isOpponent) => {
             const container = document.getElementById(containerId);
             container.innerHTML = '';
+            
             player.hand.forEach((animalType, index) => {
                 const card = document.createElement('div');
                 
@@ -722,6 +753,31 @@
                 if (player.energy < data.cost) {
                     card.style.filter = "grayscale(100%) brightness(0.6)";
                 }
+
+                // ---- LẬP TRÌNH CẢM ỨNG (TOUCH/CLICK) CHO THẺ BÀI ----
+                card.onclick = () => {
+                    let pNum = (player === p1) ? 1 : 2;
+                    
+                    // Chế độ online: Không cho bấm bài của đối thủ
+                    if (gameMode === 'online' && pNum !== myPlayerNum) return;
+                    
+                    // Chế độ AI: Không cho bấm bài của Máy
+                    if (gameMode === 'ai' && pNum === 2) return;
+
+                    // Nếu thẻ ĐÃ ĐƯỢC CHỌN -> Tiến hành thả ra sân
+                    if (player.cursor === index) {
+                        trySpawn(pNum, index, false);
+                    } 
+                    // Nếu thẻ CHƯA CHỌN -> Đổi con trỏ chọn sang thẻ này
+                    else {
+                        player.cursor = index;
+                        if (gameMode === 'online') {
+                            conn.send({ type: 'CURSOR', cursor: index, playerNum: myPlayerNum });
+                        }
+                        renderHands();
+                    }
+                };
+
                 container.appendChild(card);
             });
         };
@@ -730,6 +786,7 @@
         createCards(p2, 'p2-hand-container', gameMode === 'online' && myPlayerNum === 1);
     }
 
+    // Giữ lại bàn phím cho ai xài PC
     window.addEventListener('keydown', (e) => {
         if (isGameOver || isDrafting || isCountingDown || e.repeat) return;
 
@@ -767,7 +824,6 @@
         const animalType = p.hand[cursorIndex];
         const data = ANIMAL_DATA[animalType];
 
-        // Nếu lệnh từ mình, kiểm tra đủ năng lượng mới cho thả
         if (!fromNetwork) {
             if (p.energy < data.cost) return;
             if (gameMode === 'online') {
@@ -775,7 +831,6 @@
             }
         }
 
-        // Bất chấp thiếu năng lượng nhỏ do sai số P2P, vẫn ép thả bài nếu lệnh đến từ mạng
         p.spent += data.cost;
         p.energy -= data.cost;
         
