@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rope Rivals - WebRTC Online</title>
+    <!-- THƯ VIỆN PEERJS CHO PHÉP KẾT NỐI ONLINE TRỰC TIẾP GIỮA 2 NGƯỜI CHƠI -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.1/peerjs.min.js"></script>
+    <style>
+        /* --- CƠ BẢN VÀ BỐ CỤC --- */
+        body {
+            margin: 0; padding: 0; background-color: #1a252f; color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden; user-select: none;
+        }
+        #game-container {
+            position: relative; width: 1400px; height: 600px;
+            background-color: #34495e; border: 4px solid #ecf0f1;
+            border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+        canvas { display: block; border-radius: 6px; }
+
+        /* --- MÀN HÌNH KHỞI ĐỘNG (START MENU) --- */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #2c3e50 0%, #1a252f 100%);
+            z-index: 40; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+        }
+        .main-title { 
+            font-size: 90px; font-weight: 900; color: #f1c40f; 
+            text-shadow: 4px 4px 0 #d35400, 8px 8px 15px rgba(0,0,0,0.6); 
+            margin-bottom: 60px; text-transform: uppercase; letter-spacing: 5px; text-align: center; line-height: 1;
+        }
+        .mode-btn { 
+            margin: 10px; width: 340px; padding: 15px 20px; font-size: 20px; 
+            border-radius: 50px; text-transform: uppercase; letter-spacing: 1px;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            cursor: pointer; border: none; font-weight: bold; transition: 0.2s;
+        }
+        .mode-btn:hover { transform: scale(1.05); }
+        .btn-yellow { background-color: #f1c40f; color: #2c3e50; box-shadow: 0 5px 0 #d35400; }
+        .btn-blue { background-color: #3498db; color: white; box-shadow: 0 5px 0 #2980b9; }
+        .btn-green { background-color: #2ecc71; color: white; box-shadow: 0 5px 0 #27ae60; }
+        .btn-red { background-color: #e74c3c; color: white; box-shadow: 0 5px 0 #c0392b; }
+        .btn-gray { background-color: #95a5a6; color: white; box-shadow: 0 5px 0 #7f8c8d; }
+
+        /* --- MODAL ONLINE --- */
+        #online-modal {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 50; display: none; flex-direction: column;
+            justify-content: center; align-items: center;
+        }
+        .modal-box {
+            background: #2c3e50; padding: 40px; border-radius: 15px; border: 3px solid #f1c40f;
+            text-align: center; min-width: 400px;
+        }
+        .modal-title { font-size: 28px; font-weight: bold; color: #f1c40f; margin-bottom: 20px; }
+        .room-code { font-size: 48px; font-weight: 900; letter-spacing: 10px; color: #2ecc71; margin: 20px 0; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 10px;}
+        .room-input { font-size: 32px; padding: 10px; text-align: center; width: 200px; border-radius: 8px; border: 2px solid #bdc3c7; margin-bottom: 20px; text-transform: uppercase; font-weight: bold; outline: none; background: #ecf0f1;}
+        
+        /* --- HUD (NĂNG LƯỢNG & GỢI Ý) --- */
+        .hud {
+            position: absolute; top: 20px; font-size: 24px; font-weight: bold;
+            padding: 10px 20px; background: rgba(0, 0, 0, 0.6); border-radius: 8px; z-index: 5;
+        }
+        #p1-hud { left: 20px; border-left: 5px solid #3498db; }
+        #p2-hud { right: 20px; border-right: 5px solid #e74c3c; }
+        .energy-val { color: #f1c40f; }
+        .controls-hint {
+            position: absolute; bottom: 140px; font-size: 14px;
+            color: #bdc3c7; text-align: center; font-weight: bold; z-index: 5;
+            background: rgba(0,0,0,0.4); padding: 5px 10px; border-radius: 5px;
+        }
+        #p1-hint { left: 20px; }
+        #p2-hint { right: 20px; }
+        #online-status { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-weight: bold; color: #2ecc71; background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 20px; z-index: 5; display: none; }
+
+        /* --- GIAO DIỆN THẺ (DÙNG CHUNG) --- */
+        .hand-container {
+            position: absolute; bottom: 20px; display: flex; gap: 12px; z-index: 5;
+        }
+        #p1-hand-container { left: 20px; }
+        #p2-hand-container { right: 20px; }
+        
+        .card {
+            width: 75px; min-height: 115px; height: auto;      
+            background: linear-gradient(180deg, #ecf0f1 0%, #bdc3c7 100%);
+            color: #2c3e50; border-radius: 8px; display: flex; flex-direction: column;
+            justify-content: space-between; align-items: center; padding: 5px;
+            box-sizing: border-box; border: 3px solid #7f8c8d;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: all 0.1s ease-in-out; gap: 4px;
+        }
+        .card.active {
+            transform: translateY(-15px) scale(1.1);
+            border-color: #f1c40f !important;
+            box-shadow: 0 10px 20px rgba(241, 196, 15, 0.6); z-index: 10;
+        }
+        .card-cost { font-size: 14px; font-weight: bold; padding: 3px 6px; border-radius: 12px; width: 90%; text-align: center; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2); }
+        .card-icon { font-size: 38px; filter: drop-shadow(2px 4px 2px rgba(0,0,0,0.2)); }
+        .card-name { font-size: 11px; font-weight: 900; text-align: center; text-transform: uppercase; line-height: 1.2; word-break: break-word; padding-bottom: 2px; }
+        
+        /* Thẻ úp (Dùng cho đối thủ khi chơi Online) */
+        .card-hidden {
+            background: linear-gradient(45deg, #2c3e50, #34495e);
+            border: 3px solid #7f8c8d; display: flex; justify-content: center; align-items: center;
+        }
+        .card-hidden::after { content: '?'; font-size: 40px; color: rgba(255,255,255,0.2); font-weight: bold; }
+
+        /* --- MÀN HÌNH GAME OVER --- */
+        #game-over {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 30;
+        }
+        #winner-text { font-size: 56px; margin-bottom: 30px; font-weight: bold; text-transform: uppercase; text-shadow: 0 0 20px currentColor;}
+
+        /* --- CSS CHO MÀN HÌNH DRAFT (CẤM/CHỌN) --- */
+        #draft-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #34495e 0%, #1a252f 100%);
+            z-index: 20; display: none; flex-direction: column;
+        }
+        .draft-header { text-align: center; margin-top: 15px; }
+        #draft-title { font-size: 36px; font-weight: bold; color: #f1c40f; letter-spacing: 2px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        #draft-subtitle { font-size: 20px; font-weight: bold; margin-top: 5px; background: rgba(0,0,0,0.4); display: inline-block; padding: 5px 25px; border-radius: 20px;}
+        
+        .draft-layout { display: flex; justify-content: space-between; padding: 20px 30px; height: calc(100% - 100px); box-sizing: border-box;}
+        .draft-side { width: 220px; background: rgba(0,0,0,0.5); border-radius: 10px; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        .draft-side h3 { margin: 0 0 10px 0; text-align: center; font-size: 22px;}
+        .p1-side { border: 2px solid #3498db; box-shadow: inset 0 0 20px rgba(52, 152, 219, 0.2);}
+        .p2-side { border: 2px solid #e74c3c; box-shadow: inset 0 0 20px rgba(231, 76, 60, 0.2);}
+        .draft-slots { display: flex; flex-direction: column; justify-content: center; height: 100%; width: 100%; align-items: center; }
+        
+        .draft-card-mini {
+            width: 62px; min-height: 90px; height: auto;
+            background: linear-gradient(180deg, #ecf0f1 0%, #bdc3c7 100%);
+            color: #2c3e50; border-radius: 6px; display: flex; flex-direction: column;
+            justify-content: space-between; align-items: center; padding: 4px;
+            box-sizing: border-box; border: 2px solid #7f8c8d;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .draft-card-mini .card-icon { font-size: 26px; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.2)); }
+        .draft-card-mini .card-name { font-size: 9px; font-weight: 900; text-align: center; text-transform: uppercase; word-break: break-word; line-height: 1.1; }
+
+        .draft-center-wrapper { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 20px; position: relative;}
+        .draft-center { display: grid; grid-template-columns: repeat(10, 1fr); gap: 20px 10px; justify-items: center; }
+        .draft-card { cursor: pointer; transform: scale(0.9); transition: 0.1s; }
+        .draft-card:hover { transform: scale(1.05); z-index: 5; border-color: white !important;}
+        .draft-card.disabled { filter: grayscale(100%); opacity: 0.2; cursor: not-allowed; transform: scale(0.85); }
+
+        #draft-info-panel {
+            position: fixed; width: 260px; background: rgba(0,0,0,0.92); border: 2px solid #f1c40f; 
+            border-radius: 12px; padding: 15px; color: white; box-shadow: 0 10px 25px rgba(0,0,0,0.6); 
+            z-index: 9999; pointer-events: none; transform: translate(15px, 15px); display: none; 
+        }
+        .info-header { font-size: 22px; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 8px; margin-bottom: 10px; text-transform: uppercase;}
+        .info-stats { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: #bdc3c7; margin-bottom: 10px; }
+        .info-stats b { color: #f1c40f; font-size: 16px; }
+        .info-desc { font-size: 14px; font-style: italic; color: #2ecc71; line-height: 1.5; }
+
+        /* --- MÀN HÌNH ĐẾM NGƯỢC --- */
+        #countdown-screen {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); display: none; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 25;
+        }
+        #countdown-text {
+            font-size: 150px; font-weight: 900; color: #f1c40f;
+            text-shadow: 0 0 30px rgba(241, 196, 15, 0.8), 5px 5px 0 #d35400;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+        /* --- THƯ VIỆN --- */
+        #library-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(26, 37, 47, 0.98); z-index: 50; display: none; flex-direction: column;
+            padding: 20px; box-sizing: border-box;
+        }
+        .lib-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #34495e; padding-bottom: 10px; margin-bottom: 20px;}
+        .lib-title { font-size: 32px; font-weight: bold; color: #f1c40f; text-shadow: 2px 2px 0 #d35400;}
+        .lib-content { display: flex; gap: 20px; height: calc(100% - 80px); }
+        .lib-grid { flex: 2; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; overflow-y: auto; align-content: start; padding: 10px; }
+        .lib-card { width: 100% !important; height: 140px !important; cursor: pointer; transition: 0.2s; }
+        .lib-card:hover { transform: scale(1.05); }        
+        .lib-detail { 
+            flex: 1.2; background: #2c3e50; border-radius: 10px; padding: 20px; border: 2px solid #7f8c8d; 
+            display: flex; flex-direction: column; min-width: 300px; overflow-y: auto; 
+        }
+        .lib-detail-icon { font-size: 80px; text-align: center; margin-bottom: 10px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5));}
+        .lib-detail-name { font-size: 28px; font-weight: bold; text-align: center; text-transform: uppercase; margin-bottom: 5px;}
+        .lib-detail-rarity { text-align: center; font-size: 14px; font-weight: bold; padding: 5px 15px; border-radius: 15px; width: fit-content; margin: 0 auto 20px auto; color: white;}
+        .lib-detail-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; margin-bottom: 15px;}
+        .lib-stat-item { display: flex; flex-direction: column; }
+        .lib-stat-label { font-size: 12px; color: #bdc3c7; }
+        .lib-stat-val { font-size: 18px; font-weight: bold; color: white;}
+        .lib-eff-val { color: #2ecc71; font-weight: bold; font-size: 16px;}
+        .lib-section-title { color: #f1c40f; font-weight: bold; font-size: 16px; margin-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;}
+        .lib-desc { font-size: 14px; line-height: 1.5; color: #ecf0f1; margin-bottom: 15px; }
+        .lib-tactics { font-size: 14px; line-height: 1.5; color: #34db8a; font-style: italic; background: rgba(46, 204, 113, 0.1); padding: 10px; border-radius: 6px; border-left: 4px solid #2ecc71;}
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="1400" height="600"></canvas>
+    
+    <div id="online-status">Đang chơi Online - Phòng: <span id="display-room-id"></span></div>
+
+    <div id="p1-hud" class="hud">Năng lượng (P1): <span id="p1-energy" class="energy-val">0</span></div>
+    <div id="p2-hud" class="hud">Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span></div>
+
+    <div id="p1-hint" class="controls-hint">P1: Chọn [A][D] | Thả [Q]</div>
+    <div id="p2-hint" class="controls-hint">P2: Chọn [🡄][🡆] | Thả [M]</div>
+
+    <div id="p1-hand-container" class="hand-container"></div>
+    <div id="p2-hand-container" class="hand-container"></div>
+
+    <!-- MÀN HÌNH KHỞI ĐỘNG -->
+    <div id="start-screen">
+        <div class="main-title">ROPE RIVALS<br><span style="font-size:30px; color:#bdc3c7; letter-spacing: 2px;">Animal Tug-of-War</span></div>
+        <button class="mode-btn btn-yellow" onclick="window.startGameMode('local')">🥊 Chơi Chung 1 Máy</button>
+        <button class="mode-btn btn-blue" onclick="window.startGameMode('ai')">🤖 Đấu Với MÁY (AI)</button>
+        
+        <div style="display:flex; gap:10px; margin-top: 10px;">
+            <button class="mode-btn btn-green" style="width: 165px; font-size: 16px; margin:0;" onclick="window.showCreateRoom()">Tạo Phòng</button>
+            <button class="mode-btn btn-red" style="width: 165px; font-size: 16px; margin:0;" onclick="window.showJoinRoom()">Vào Phòng</button>
+        </div>
+
+        <button class="mode-btn btn-gray" onclick="window.openLibrary()" style="margin-top: 30px; font-size: 18px;">📖 THƯ VIỆN THÚ</button>
+    </div>
+
+    <!-- MODAL ONLINE -->
+    <div id="online-modal">
+        <div class="modal-box" id="create-room-box">
+            <div class="modal-title">TẠO PHÒNG ONLINE</div>
+            <p>Gửi mã này cho bạn bè để họ tham gia:</p>
+            <div class="room-code" id="host-room-code">----</div>
+            <p style="color:#bdc3c7; font-style:italic;" id="host-waiting-text">Đang kết nối Máy chủ WebRTC...</p>
+            <button class="mode-btn btn-gray" style="margin: 20px auto 0 auto; width: 200px;" onclick="window.closeOnlineModal()">Hủy</button>
+        </div>
+
+        <div class="modal-box" id="join-room-box" style="display:none;">
+            <div class="modal-title">VÀO PHÒNG ONLINE</div>
+            <p>Nhập mã phòng của bạn bè:</p>
+            <input type="text" id="guest-room-input" class="room-input" maxlength="4" placeholder="Ví dụ: 1234">
+            <div style="display:flex; justify-content: center; gap: 10px;">
+                <button class="mode-btn btn-gray" style="width: 120px;" onclick="window.closeOnlineModal()">Hủy</button>
+                <button class="mode-btn btn-green" style="width: 120px;" onclick="window.joinOnlineRoom()">Vào Ngay</button>
+            </div>
+            <p id="join-error" style="color:#e74c3c; font-weight:bold; margin-top:15px; display:none;">Không tìm thấy phòng hoặc lỗi kết nối!</p>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH GAME OVER -->
+    <div id="game-over">
+        <div id="winner-text">Player 1 Thắng!</div>
+        <div class="btn-group">
+            <button id="btn-rematch" onclick="window.resetGame(false)">Đấu Lại (Giữ Đội Hình)</button>
+            <button id="btn-redraft" class="btn-blue" onclick="window.resetGame(true)">Đổi Đội Hình Mới</button>
+            <button class="btn-gray" onclick="window.goToMainMenu()">Về Menu Chính</button>
+        </div>
+        <p id="online-waiting-rematch" style="color:#f1c40f; display:none; margin-top: 15px;">Đang chờ Host bắt đầu lại...</p>
+    </div>
+
+    <!-- MÀN HÌNH CẤM CHỌN -->
+    <div id="draft-screen">
+        <div class="draft-header">
+            <div id="draft-title">XÂY DỰNG ĐỘI HÌNH</div>
+            <div id="draft-subtitle">Lượt chọn của: <span id="draft-turn-text" style="color: #3498db;">Player 1</span></div>
+        </div>
+        <div class="draft-layout">
+            <div id="draft-p1" class="draft-side p1-side">
+                <h3 style="color: #3498db;">Đội Player 1</h3>
+                <div class="draft-slots" id="p1-slots"></div>
+            </div>
+            
+            <div class="draft-center-wrapper">
+                <div id="draft-pool" class="draft-center"></div>
+            </div>
+
+            <div id="draft-p2" class="draft-side p2-side">
+                <h3 id="draft-p2-title" style="color: #e74c3c;">Đội Player 2</h3>
+                <div class="draft-slots" id="p2-slots"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- BẢNG THÔNG TIN HOVER -->
+    <div id="draft-info-panel">
+        <div class="info-header"><span id="info-icon"></span> <span id="info-name"></span></div>
+        <div class="info-stats">
+            <span>⚡ Năng lượng: <b id="info-cost"></b></span>
+            <span>🏃 Tốc độ kéo: <b id="info-speed"></b> m/s</span>
+            <span>⏳ Tồn tại: <b id="info-time"></b>s</span>
+        </div>
+        <div class="info-desc" id="info-desc"></div>
+    </div>
+
+    <!-- MÀN HÌNH ĐẾM NGƯỢC -->
+    <div id="countdown-screen">
+        <div id="countdown-text">5</div>
+    </div>
+
+    <!-- MÀN HÌNH THƯ VIỆN -->
+    <div id="library-screen">
+        <div class="lib-header">
+            <div class="lib-title">📖 THƯ VIỆN & CHIẾN THUẬT</div>
+            <button class="mode-btn btn-red" style="width:120px; padding: 10px;" onclick="window.closeLibrary()">Đóng [X]</button>
+        </div>
+        <div class="lib-content">
+            <div class="lib-grid" id="lib-grid"></div>
+            <div class="lib-detail" id="lib-detail" style="display: none;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. KHỞI TẠO DỮ LIỆU ĐỘNG VẬT
+    // ==========================================
+    const ANIMAL_DATA = {
+        'Nhím': { cost: 30, speed: 1.5, duration: 15000, icon: '🦔', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Gai nhọn: Miễn nhiễm hoàn toàn với mọi hiệu ứng giảm tốc độ từ địch.', tactics: 'Chỉ số gốc thấp, nhưng là lựa chọn hoàn hảo để đối đầu với các đội hình chuyên thả thú gây Debuff (Gấu, Hổ, Voi).' },
+        'Mèo': { cost: 15, speed: 1.2, duration: 10000, icon: '🐈', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Trừ 30% tốc độ của toàn bộ Chuột và Thỏ bên địch.', tactics: 'Lá bài "bắt bài" hoàn hảo. Hãy giữ Mèo trên tay, chỉ thả ra khi địch bắt đầu spam bầy Chuột hoặc Thỏ.' },
+        'Chuột': { cost: 10, speed: 1.0, duration: 8000, icon: '🐀', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Tăng 50% tốc độ cho MỖI Voi hoặc Hà Mã của địch.', tactics: 'Vũ khí diệt khổng lồ. Chỉ xả Chuột khi địch tung Voi hoặc Hà Mã ra sân để tận dụng tối đa tốc độ buff.' },
+        'Lửng Mật': { cost: 35, speed: 2.0, duration: 15000, icon: '🦡', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Không ngán ai: Tăng 50% tốc độ nếu địch đang có Sư Tử hoặc Hổ.', tactics: '"Chó điên" của thế giới tự nhiên. Dùng Lửng Mật để trị thẳng mặt các Chúa tể rừng xanh bên địch.' },
+        'Cáo': { cost: 25, speed: 1.8, duration: 12000, icon: '🦊', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Tăng 10% tốc độ cho MỖI thú địch có giá dưới 30 Năng lượng.', tactics: 'Lá bài khắc chế chiến thuật bầy đàn chi phí thấp. Kẻ địch càng đông thú nhỏ, Cáo càng kéo mạnh.' },
+        'Chó Bull': { cost: 45, speed: 2.5, duration: 16000, icon: '🐶', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Sức mạnh bầy đàn: Tăng 10% tốc độ cho MỖI đồng minh đang có trên sân.', tactics: 'Đừng thả Bull đầu tiên. Hãy thả nó khi đội hình của bạn đang đông đảo để nhận buff cực mạnh.' },
+        'Báo Đốm': { cost: 50, speed: 7.0, duration: 5000, icon: '🐆', rarity: 'THƯỜNG', color: '#95a5a6', desc: 'Tốc độ cực cao, nhưng Giảm 50% tốc độ nếu địch có Rùa Đá hoặc Trâu Rừng.', tactics: 'Thả ra để ép vạch thắng chớp nhoáng (rush). Tuyệt đối không thả nếu địch đang thủ bằng Rùa hoặc Trâu.' },
+        'Sói': { cost: 20, speed: 1.5, duration: 12000, icon: '🐺', rarity: 'HIẾM', color: '#3498db', desc: 'Tăng 20% tốc độ cho MỖI Chuột địch trên sân.', tactics: 'Sát thủ chuyên dọn dẹp bầy Chuột. Hiệu suất cơ bản khá tốt, phù hợp đánh nhịp độ chậm đầu game.' },
+        'Ngựa Vằn': { cost: 55, speed: 3.0, duration: 18000, icon: '🦓', rarity: 'HIẾM', color: '#3498db', desc: 'Đồng điệu: Tăng 30% tốc độ nếu phe mình có từ 2 Ngựa Vằn trở lên.', tactics: 'Yêu cầu tính kiên nhẫn. Hãy tích đủ 110 NL rồi thả 2 con cùng lúc để kích hoạt nội tại Đồng điệu.' },
+        'Lợn Rừng': { cost: 40, speed: 4.0, duration: 10000, icon: '🐗', rarity: 'HIẾM', color: '#3498db', desc: 'Càn quét: Trừ 25% tốc độ của toàn bộ Sói và Cáo bên địch.', tactics: 'Quân cờ càn lướt mạnh mẽ ở giữa game, triệt tiêu sức kéo của đội hình chó sói bên địch.' },
+        'Tê Giác': { cost: 90, speed: 6.0, duration: 15000, icon: '🦏', rarity: 'HIẾM', color: '#3498db', desc: 'Húc ngã khổng lồ: Tăng 40% tốc độ nếu địch đang có Voi hoặc Hà Mã.', tactics: '"Xe lu" hạng nặng. Khi địch ỷ lớn hiếp bé bằng Voi, hãy thả Tê Giác để hất văng chúng.' },
+        'Cá Sấu': { cost: 110, speed: 5.0, duration: 22000, icon: '🐊', rarity: 'HIẾM', color: '#3498db', desc: 'Phục kích: Tăng 50% tốc độ khi dây đang lệch về phía địch (đang thua thế).', tactics: 'Át chủ bài Lật Kèo! Hãy nhẫn nhịn cho địch kéo qua vạch giữa sân, sau đó thả Cá Sấu để bung sức mạnh tối đa 7.5 m/s.' },
+        'Sư Tử': { cost: 85, speed: 4.0, duration: 22000, icon: '🦁', rarity: 'SỬ THI', color: '#9b59b6', desc: 'Hào quang Vua: Tăng 15% tốc độ cho TOÀN BỘ thú đồng minh (cộng dồn).', tactics: 'Lõi của đội hình siêu bầy đàn. Sư tử đứng kéo cùng một bầy thú nhỏ sẽ mang lại giá trị sức mạnh khủng khiếp.' },
+        'Hổ': { cost: 75, speed: 4.5, duration: 18000, icon: '🐅', rarity: 'SỬ THI', color: '#9b59b6', desc: 'Chúa tể rừng xanh: Trừ 20% tốc độ của mọi thú địch thuộc Nhóm Trung (30-50 NL).', tactics: 'Quái vật đàn áp mid-game. Xóa sổ sức kéo của những đội hình dựa dẫm vào Lợn Rừng hay Chó Bull.' },
+        'Trâu Rừng': { cost: 95, speed: 3.5, duration: 30000, icon: '🐃', rarity: 'SỬ THI', color: '#9b59b6', desc: 'Bảo kê: Trừ 20% tốc độ của các loài săn mồi (Báo, Hổ, Sư Tử) bên địch.', tactics: 'Lá chắn sống hoàn hảo. Sống cực lâu (30s) và làm nản lòng mọi nỗ lực càn lướt bằng họ mèo lớn của địch.' },
+        'Hà Mã': { cost: 100, speed: 4.5, duration: 25000, icon: '🦛', rarity: 'SỬ THI', color: '#9b59b6', desc: 'Trọng lượng áp đảo: Trừ 15% tốc độ của tất cả thú địch có giá dưới 50 NL.', tactics: 'Ngồi đè lên mọi nỗ lực chiến thuật bầy đàn. Càng đông thú nhỏ, Hà Mã càng thể hiện sự áp đảo.' },
+        'Gấu': { cost: 70, speed: 4.0, duration: 20000, icon: '🐻', rarity: 'SỬ THI', color: '#9b59b6', desc: 'Uy hiếp: Trừ 30% tốc độ của toàn bộ Lợn Rừng và Chó Bull địch.', tactics: 'Vị vua của sức mạnh vật lý tĩnh. Gấu đặc biệt hiệu quả để chặn đứng các chiến thuật tầm trung.' },
+        'Thỏ': { cost: 5, speed: 1.5, duration: 4000, icon: '🐇', rarity: 'HUYỀN THOẠI', color: '#f1c40f', desc: 'Tăng 20% tốc độ nếu phe mình có Trâu Rừng hoặc Rùa Đá.', tactics: 'Thẻ bài có Hiệu suất Năng lượng ĐỈNH NHẤT game. Sống rất ngắn nên cần xả liên tục. Kết hợp với Rùa Đá để có bức tường không thể xuyên thủng.' },
+        'Voi': { cost: 120, speed: 6.0, duration: 25000, icon: '🐘', rarity: 'HUYỀN THOẠI', color: '#f1c40f', desc: 'Thiết giáp: Trừ 20% tốc độ của toàn bộ Gấu, Hổ và Sư Tử bên địch.', tactics: 'Trùm cuối sức mạnh! Đè bẹp hoàn toàn các Chúa tể và thú dữ. Nhưng hãy cẩn trọng... một bầy Chuột nhắt có thể lật đổ Voi!' },
+        'Rùa Đá': { cost: 150, speed: 3.0, duration: 90000, icon: '🐢', rarity: 'HUYỀN THOẠI', color: '#f1c40f', desc: 'Mỏ neo tuyệt đối: Sống cực lâu và miễn nhiễm mọi hiệu ứng giảm tốc độ.', tactics: 'Giá cao nhất game, nhưng tồn tại vĩnh cửu (90 giây). Rùa Đá là chiếc mỏ neo vững chắc nhất, tạo nền tảng để bạn xây dựng mọi loại chiến thuật.' }
+    };
+    const ANIMAL_TYPES = Object.keys(ANIMAL_DATA);
+
+    // ==========================================
+    // 2. BIẾN TOÀN CỤC & TRẠNG THÁI
+    // ==========================================
+    let canvas = document.getElementById('gameCanvas');
+    let ctx = canvas.getContext('2d');
+    let loopId;
+
+    let isGameOver = false;
+    let ropePosition = 700; 
+    const WIN_DISTANCE = 500; 
+    const ENERGY_RATE = 20; 
+
+    let p1 = { energy: 0, hand: [], cursor: 0, activeAnimals: [], color: '#3498db', spent: 0 };
+    let p2 = { energy: 0, hand: [], cursor: 0, activeAnimals: [], color: '#e74c3c', spent: 0 };
+
+    let gameMode = 'local'; // 'local', 'ai', 'online'
+    let isAIPicking = false;
+    let aiTargetSlot = -1;
+    let aiActionTimer = 0;
+
+    // --- BIẾN CHO PEERJS ONLINE ---
+    let peer = null;
+    let conn = null;
+    let myPlayerNum = 1; // 1 (Host) hoặc 2 (Guest)
+    let currentRoomId = null;
+
+    let p1Deck = [];
+    let p2Deck = [];
+    let draftTurn = 1; 
+    let isDrafting = true;
+    let isCountingDown = false;
+
+    // ==========================================
+    // 3. HỆ THỐNG MẠNG P2P (PEERJS)
+    // ==========================================
+    window.showCreateRoom = () => {
+        document.getElementById('online-modal').style.display = 'flex';
+        document.getElementById('create-room-box').style.display = 'block';
+        document.getElementById('join-room-box').style.display = 'none';
+        
+        // Tạo mã ngẫu nhiên 4 số
+        currentRoomId = Math.floor(1000 + Math.random() * 9000).toString();
+        document.getElementById('host-room-code').innerText = currentRoomId;
+        myPlayerNum = 1; 
+        
+        // Cú pháp prefix 'roperivals-' giúp tránh trùng lặp ID chung trên mạng PeerJS
+        peer = new Peer('roperivals-' + currentRoomId);
+        
+        peer.on('open', (id) => {
+            document.getElementById('host-waiting-text').innerText = "Đã tạo máy chủ, chờ người chơi 2 kết nối...";
+        });
+
+        peer.on('connection', (connection) => {
+            conn = connection;
+            setupConnection();
+            
+            // Khi Guest kết nối thành công, bắt đầu Game
+            document.getElementById('online-modal').style.display = 'none';
+            setupOnlineGameUI();
+            startDrafting(true);
+        });
+
+        peer.on('error', (err) => {
+            console.error(err);
+            alert("Lỗi tạo phòng, có thể mã này đang được người khác dùng. Hãy thử lại!");
+            window.closeOnlineModal();
+        });
+    };
+
+    window.showJoinRoom = () => {
+        document.getElementById('online-modal').style.display = 'flex';
+        document.getElementById('create-room-box').style.display = 'none';
+        document.getElementById('join-room-box').style.display = 'block';
+        document.getElementById('join-error').style.display = 'none';
+        document.getElementById('guest-room-input').value = '';
+    };
+
+    window.joinOnlineRoom = () => {
+        const code = document.getElementById('guest-room-input').value.trim();
+        if (code.length !== 4) return;
+        
+        myPlayerNum = 2;
+        peer = new Peer(); // Guest tạo ID ngẫu nhiên
+
+        peer.on('open', (id) => {
+            // Kết nối vào Host
+            conn = peer.connect('roperivals-' + code);
+            
+            conn.on('open', () => {
+                currentRoomId = code;
+                setupConnection();
+                document.getElementById('online-modal').style.display = 'none';
+                setupOnlineGameUI();
+            });
+
+            conn.on('error', () => {
+                document.getElementById('join-error').style.display = 'block';
+            });
+        });
+    };
+
+    window.closeOnlineModal = () => {
+        document.getElementById('online-modal').style.display = 'none';
+        if (peer) { peer.destroy(); peer = null; }
+        if (conn) { conn.close(); conn = null; }
+    };
+
+    function setupConnection() {
+        conn.on('data', (data) => {
+            handleNetworkData(data);
+        });
+        
+        conn.on('close', () => {
+            alert("Mất kết nối với người chơi kia!");
+            window.goToMainMenu();
+        });
+    }
+
+    // --- HÀM XỬ LÝ DỮ LIỆU TỪ MẠNG NHẬN VỀ ---
+    function handleNetworkData(data) {
+        // Đồng bộ chọn bài (Drafting)
+        if (data.type === 'PICK') {
+            applyPick(data.animal, data.playerNum);
+        }
+        
+        // Đồng bộ con trỏ chọn bài
+        if (data.type === 'CURSOR') {
+            let p = data.playerNum === 1 ? p1 : p2;
+            p.cursor = data.cursor;
+            renderHands();
+        }
+
+        // Đồng bộ hành động thả thú
+        if (data.type === 'SPAWN') {
+            trySpawn(data.playerNum, data.cursor, true);
+        }
+
+        // Host gửi trạng thái Dây kéo liên tục để sửa sai số
+        if (data.type === 'SYNC') {
+            let diff = data.ropePos - ropePosition;
+            if (Math.abs(diff) > 5) {
+                ropePosition += diff * 0.1; // Nội suy để kéo dây mượt mà
+            }
+            // Khắc phục sai số năng lượng
+            if (Math.abs(data.p1Energy - p1.energy) > 5) p1.energy = data.p1Energy;
+            if (Math.abs(data.p2Energy - p2.energy) > 5) p2.energy = data.p2Energy;
+        }
+
+        // Host báo lệnh khởi động lại game
+        if (data.type === 'RESTART') {
+            window.resetGame(data.backToDraft, false);
+        }
+    }
+
+    // ==========================================
+    // 4. HỆ THỐNG MENU & LOGIC GIAO DIỆN
+    // ==========================================
+    window.startGameMode = (mode) => {
+        gameMode = mode;
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('online-status').style.display = 'none';
+        
+        document.getElementById('draft-p2-title').innerText = (mode === 'ai') ? 'Đội MÁY (AI)' : 'Đội Player 2';
+        document.getElementById('p2-hud').innerHTML = (mode === 'ai') ? 
+            'Năng lượng (MÁY): <span id="p2-energy" class="energy-val">0</span>' : 
+            'Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span>';
+        
+        document.getElementById('p1-hint').innerText = 'P1: Chọn [A][D] | Thả [Q]';
+        document.getElementById('p2-hint').innerText = (mode === 'ai') ? 
+            'MÁY (AI) Đang Tự Động Triển Khai' : 
+            'P2: Chọn [🡄][🡆] | Thả [M]';
+
+        startDrafting(true);
+    };
+
+    function setupOnlineGameUI() {
+        gameMode = 'online';
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('online-status').style.display = 'block';
+        document.getElementById('display-room-id').innerText = currentRoomId;
+        
+        document.getElementById('draft-p2-title').innerText = 'Đội Player 2';
+        document.getElementById('p2-hud').innerHTML = 'Năng lượng (P2): <span id="p2-energy" class="energy-val">0</span>';
+        
+        // Cả 2 người chơi đều dùng phím A, D, Q trên máy của mình
+        if (myPlayerNum === 1) {
+            document.getElementById('p1-hint').innerText = 'BẠN (P1): Chọn [A][D] | Thả [Q]';
+            document.getElementById('p2-hint').innerText = 'ĐỐI THỦ (P2)';
+        } else {
+            document.getElementById('p1-hint').innerText = 'ĐỐI THỦ (P1)';
+            document.getElementById('p2-hint').innerText = 'BẠN (P2): Chọn [A][D] | Thả [Q]';
+        }
+        
+        if (myPlayerNum === 2) {
+            document.getElementById('btn-rematch').style.display = 'none';
+            document.getElementById('btn-redraft').style.display = 'none';
+            document.getElementById('online-waiting-rematch').style.display = 'block';
+        } else {
+            document.getElementById('btn-rematch').style.display = 'block';
+            document.getElementById('btn-redraft').style.display = 'block';
+            document.getElementById('online-waiting-rematch').style.display = 'none';
+        }
+    }
+
+    // ==========================================
+    // 5. HỆ THỐNG CẤM/CHỌN (DRAFT)
+    // ==========================================
+    function startDrafting(clearDecks = true) {
+        isDrafting = true; 
+        document.getElementById('draft-screen').style.display = 'flex';
+        document.getElementById('game-over').style.display = 'none';
+        
+        if (clearDecks) { p1Deck = []; p2Deck = []; draftTurn = 1; isAIPicking = false; }
+        updateDraftUI();
+    }
+
+    function updateDraftUI() {
+        const turnText = document.getElementById('draft-turn-text');
+        if (draftTurn === 1) {
+            turnText.innerText = 'Player 1'; turnText.style.color = p1.color;
+        } else {
+            turnText.innerText = (gameMode === 'ai') ? 'MÁY (AI)' : 'Player 2'; turnText.style.color = p2.color;
+        }
+
+        const pool = document.getElementById('draft-pool');
+        pool.innerHTML = '';
+        
+        ANIMAL_TYPES.forEach(type => {
+            const data = ANIMAL_DATA[type];
+            const isPicked = p1Deck.includes(type) || p2Deck.includes(type);
+
+            const card = document.createElement('div');
+            card.className = `card draft-card ${isPicked ? 'disabled' : ''}`;
+            card.style.borderBottom = `6px solid ${data.color}`;
+            card.innerHTML = `
+                <div class="card-cost" style="background-color: ${data.color}; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">⚡ ${data.cost}</div>
+                <div class="card-icon">${data.icon}</div>
+                <div class="card-name">${type}</div>
+            `;
+            
+            // Tooltips
+            card.onmouseenter = (e) => {
+                const panel = document.getElementById('draft-info-panel');
+                panel.style.display = 'block';
+                document.getElementById('info-icon').innerText = data.icon;
+                document.getElementById('info-name').innerText = type;
+                document.getElementById('info-name').style.color = data.color;
+                document.getElementById('info-cost').innerText = data.cost;
+                document.getElementById('info-speed').innerText = data.speed;
+                document.getElementById('info-time').innerText = data.duration / 1000;
+                document.getElementById('info-desc').innerText = data.desc;
+                panel.style.left = e.clientX + 'px'; panel.style.top = e.clientY + 'px';
+            };
+            card.onmousemove = (e) => {
+                const panel = document.getElementById('draft-info-panel');
+                let x = e.clientX; let y = e.clientY;
+                if (x + 300 > window.innerWidth) x -= 300; 
+                if (y + 200 > window.innerHeight) y -= 200; 
+                panel.style.left = x + 'px'; panel.style.top = y + 'px';
+            };
+            card.onmouseleave = () => { document.getElementById('draft-info-panel').style.display = 'none'; };
+
+            if (!isPicked) card.onclick = () => window.pickAnimal(type);
+            pool.appendChild(card);
+        });
+
+        const renderSlots = (deck, containerId, borderColor) => {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            let html2 = '<div style="display: flex; gap: 15px; justify-content: center; width: 100%; margin-bottom: 12px;">';
+            let html3 = '<div style="display: flex; gap: 12px; justify-content: center; width: 100%;">';
+            
+            for(let i=0; i<5; i++) {
+                const type = deck[i];
+                let cardHtml = '';
+                if (type) {
+                    const data = ANIMAL_DATA[type];
+                    cardHtml = `
+                        <div class="draft-card-mini" style="border-bottom: 5px solid ${data.color};">
+                            <div class="card-icon" style="margin-top:5px;">${data.icon}</div>
+                            <div class="card-name" style="margin-bottom:2px;">${type}</div>
+                        </div>`;
+                } else {
+                    cardHtml = `<div class="draft-card-mini" style="background: rgba(0,0,0,0.3); border: 2px dashed ${borderColor}; box-shadow: none;"></div>`;
+                }
+                if (i < 2) html2 += cardHtml; else html3 += cardHtml;
+            }
+            container.innerHTML = html2 + '</div>' + html3 + '</div>';
+        };
+
+        renderSlots(p1Deck, 'p1-slots', p1.color);
+        renderSlots(p2Deck, 'p2-slots', p2.color);
+    }
+
+    window.pickAnimal = (type) => {
+        if (gameMode === 'online') {
+            if (myPlayerNum !== draftTurn) return; // Chặn nếu chưa tới lượt
+            
+            applyPick(type, myPlayerNum); // Áp dụng cho máy mình
+            conn.send({ type: 'PICK', animal: type, playerNum: myPlayerNum }); // Báo cho bạn bè
+        } else {
+            if (isAIPicking) return;
+            applyPick(type, draftTurn);
+        }
+    };
+
+    function applyPick(type, playerNum) {
+        document.getElementById('draft-info-panel').style.display = 'none';
+
+        if (playerNum === 1) { p1Deck.push(type); draftTurn = 2; } 
+        else { p2Deck.push(type); draftTurn = 1; }
+
+        updateDraftUI();
+
+        if (p1Deck.length === 5 && p2Deck.length === 5) {
+            setTimeout(() => {
+                document.getElementById('draft-screen').style.display = 'none';
+                isDrafting = false;
+                window.resetGame(false, false);
+            }, 500);
+        } else if (gameMode === 'ai' && draftTurn === 2) {
+            isAIPicking = true;
+            setTimeout(() => {
+                let available = ANIMAL_TYPES.filter(t => !p1Deck.includes(t) && !p2Deck.includes(t));
+                let pick = available[Math.floor(Math.random() * available.length)];
+                isAIPicking = false;
+                applyPick(pick, 2);
+            }, 600);
+        }
+    }
+
+    // ==========================================
+    // 6. QUẢN LÝ TAY BÀI & THAO TÁC (GAMEPLAY)
+    // ==========================================
+    function randomAnimal(playerNum) {
+        const deck = playerNum === 1 ? p1Deck : p2Deck;
+        return deck[Math.floor(Math.random() * deck.length)];
+    }
+
+    function initHands() {
+        p1.hand = Array(5).fill().map(() => randomAnimal(1));
+        p2.hand = Array(5).fill().map(() => randomAnimal(2));
+        renderHands();
+    }
+
+    function renderHands() {
+        const createCards = (player, containerId, isOpponent) => {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            player.hand.forEach((animalType, index) => {
+                const card = document.createElement('div');
+                
+                // Online giấu bài đối thủ
+                if (gameMode === 'online' && isOpponent) {
+                    card.className = `card card-hidden ${player.cursor === index ? 'active' : ''}`;
+                    if (player.cursor === index) {
+                        card.style.borderColor = "#f1c40f";
+                    }
+                    container.appendChild(card);
+                    return;
+                }
+
+                const data = ANIMAL_DATA[animalType];
+                card.className = `card ${player.cursor === index ? 'active' : ''}`;
+                card.style.borderBottom = `6px solid ${data.color}`;
+                if (player.cursor !== index) card.style.borderColor = data.color;
+
+                card.innerHTML = `
+                    <div class="card-cost" style="background-color: ${data.color}; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">⚡ ${data.cost}</div>
+                    <div class="card-icon">${data.icon}</div>
+                    <div class="card-name">${animalType}</div>
+                `;
+                
+                if (player.energy < data.cost) {
+                    card.style.filter = "grayscale(100%) brightness(0.6)";
+                }
+                container.appendChild(card);
+            });
+        };
+        
+        createCards(p1, 'p1-hand-container', gameMode === 'online' && myPlayerNum === 2);
+        createCards(p2, 'p2-hand-container', gameMode === 'online' && myPlayerNum === 1);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (isGameOver || isDrafting || isCountingDown || e.repeat) return;
+
+        if (gameMode === 'online') {
+            let p = (myPlayerNum === 1) ? p1 : p2;
+            let moved = false;
+            
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') { p.cursor = (p.cursor - 1 + 5) % 5; moved = true; } 
+            else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') { p.cursor = (p.cursor + 1) % 5; moved = true; } 
+            
+            if (moved) {
+                renderHands();
+                conn.send({ type: 'CURSOR', cursor: p.cursor, playerNum: myPlayerNum });
+            }
+            
+            if (e.key === 'q' || e.key === 'Q' || e.key === 'm' || e.key === 'M') { 
+                trySpawn(myPlayerNum, p.cursor, false); 
+            }
+        } else {
+            // Local / AI
+            if (e.key === 'a' || e.key === 'A') { p1.cursor = (p1.cursor - 1 + 5) % 5; renderHands(); } 
+            else if (e.key === 'd' || e.key === 'D') { p1.cursor = (p1.cursor + 1) % 5; renderHands(); } 
+            else if (e.key === 'q' || e.key === 'Q') { trySpawn(1, p1.cursor, false); }
+
+            if (gameMode !== 'ai') {
+                if (e.key === 'ArrowLeft') { p2.cursor = (p2.cursor - 1 + 5) % 5; renderHands(); } 
+                else if (e.key === 'ArrowRight') { p2.cursor = (p2.cursor + 1) % 5; renderHands(); } 
+                else if (e.key === 'm' || e.key === 'M') { trySpawn(2, p2.cursor, false); }
+            }
+        }
+    });
+
+    function trySpawn(playerNum, cursorIndex, fromNetwork) {
+        let p = playerNum === 1 ? p1 : p2;
+        const animalType = p.hand[cursorIndex];
+        const data = ANIMAL_DATA[animalType];
+
+        // Nếu lệnh từ mình, kiểm tra đủ năng lượng mới cho thả
+        if (!fromNetwork) {
+            if (p.energy < data.cost) return;
+            if (gameMode === 'online') {
+                conn.send({ type: 'SPAWN', playerNum: playerNum, cursor: cursorIndex });
+            }
+        }
+
+        // Bất chấp thiếu năng lượng nhỏ do sai số P2P, vẫn ép thả bài nếu lệnh đến từ mạng
+        p.spent += data.cost;
+        p.energy -= data.cost;
+        
+        p.activeAnimals.push({
+            type: animalType, spawnTime: Date.now(),
+            duration: data.duration, baseSpeed: data.speed,
+            currentSpeed: data.speed, icon: data.icon
+        });
+        
+        p.hand[cursorIndex] = randomAnimal(playerNum);
+        renderHands();
+        updateEnergyUI();
+    }
+
+    function updateEnergyUI() {
+        document.getElementById('p1-energy').innerText = Math.floor(p1.energy);
+        document.getElementById('p2-energy').innerText = Math.floor(p2.energy);
+        renderHands();
+    }
+
+    // ==========================================
+    // 7. TRÍ TUỆ NHÂN TẠO (AI)
+    // ==========================================
+    function handleAI(dt) {
+        if (gameMode !== 'ai' || isGameOver || isDrafting) return;
+        
+        aiActionTimer -= dt;
+        if (aiActionTimer > 0) return;
+
+        if (aiTargetSlot === -1) {
+            aiTargetSlot = Math.floor(Math.random() * 5);
+            p2.cursor = aiTargetSlot; 
+            renderHands();
+        }
+
+        const animalType = p2.hand[aiTargetSlot];
+        const data = ANIMAL_DATA[animalType];
+
+        if (p2.energy >= data.cost) {
+            trySpawn(2, aiTargetSlot, false);
+            aiTargetSlot = -1;
+            aiActionTimer = 0.3 + Math.random() * 0.7;
+        }
+    }
+
+    // ==========================================
+    // 8. VẬT LÝ & LOGIC KHẮC CHẾ
+    // ==========================================
+    let hostSyncTimer = 0;
+
+    function updateGame(dt) {
+        const now = Date.now();
+        p1.activeAnimals = p1.activeAnimals.filter(a => now - a.spawnTime < a.duration);
+        p2.activeAnimals = p2.activeAnimals.filter(a => now - a.spawnTime < a.duration);
+
+        const getCounts = (animals) => {
+            let counts = {};
+            ANIMAL_TYPES.forEach(type => counts[type] = 0);
+            animals.forEach(a => counts[a.type]++);
+            return counts;
+        };
+
+        let p1Counts = getCounts(p1.activeAnimals);
+        let p2Counts = getCounts(p2.activeAnimals);
+
+        let speedP1 = 0; let speedP2 = 0;
+        let isP1Losing = ropePosition > 700; 
+        let isP2Losing = ropePosition < 700;
+
+        const calcSpeed = (animal, myCounts, enemyCounts, isLosing, totalAllies) => {
+            let buff = 0; let debuff = 0;
+            if (animal.type === 'Thỏ' && (myCounts['Trâu Rừng'] > 0 || myCounts['Rùa Đá'] > 0)) buff += 0.2;
+            if (animal.type === 'Chuột') buff += 0.5 * (enemyCounts['Voi'] + enemyCounts['Hà Mã']);
+            if (animal.type === 'Sói') buff += 0.2 * enemyCounts['Chuột'];
+            if (animal.type === 'Cáo') buff += 0.1 * (enemyCounts['Thỏ'] + enemyCounts['Chuột'] + enemyCounts['Mèo']);
+            if (animal.type === 'Lửng Mật' && (enemyCounts['Sư Tử'] > 0 || enemyCounts['Hổ'] > 0)) buff += 0.5;
+            if (animal.type === 'Chó Bull') buff += 0.1 * totalAllies;
+            if (animal.type === 'Ngựa Vằn' && myCounts['Ngựa Vằn'] >= 2) buff += 0.3;
+            if (animal.type === 'Tê Giác' && (enemyCounts['Voi'] > 0 || enemyCounts['Hà Mã'] > 0)) buff += 0.4;
+            if (animal.type === 'Cá Sấu' && isLosing) buff += 0.5;
+            buff += 0.15 * myCounts['Sư Tử']; 
+
+            if (animal.type === 'Chuột' || animal.type === 'Thỏ') debuff += 0.3 * enemyCounts['Mèo'];
+            if (animal.type === 'Sói' || animal.type === 'Cáo') debuff += 0.25 * enemyCounts['Lợn Rừng'];
+            if (['Lửng Mật', 'Lợn Rừng', 'Chó Bull', 'Báo Đốm'].includes(animal.type)) debuff += 0.2 * enemyCounts['Hổ'];
+            if (animal.type === 'Báo Đốm' && (enemyCounts['Rùa Đá'] > 0 || enemyCounts['Trâu Rừng'] > 0)) debuff += 0.5;
+            if (animal.type === 'Lợn Rừng' || animal.type === 'Chó Bull') debuff += 0.3 * enemyCounts['Gấu'];
+            if (['Báo Đốm', 'Hổ', 'Sư Tử'].includes(animal.type)) debuff += 0.2 * enemyCounts['Trâu Rừng'];
+            if (ANIMAL_DATA[animal.type].cost < 50) debuff += 0.15 * enemyCounts['Hà Mã'];
+            if (['Gấu', 'Hổ', 'Sư Tử'].includes(animal.type)) debuff += 0.2 * enemyCounts['Voi'];
+
+            debuff = Math.min(0.8, debuff); 
+            if (animal.type === 'Nhím' || animal.type === 'Rùa Đá') debuff = 0; 
+
+            animal.currentSpeed = animal.baseSpeed * (1 + buff) * (1 - debuff);
+            return animal.currentSpeed;
+        };
+
+        p1.activeAnimals.forEach(a => speedP1 += calcSpeed(a, p1Counts, p2Counts, isP1Losing, p1.activeAnimals.length));
+        p2.activeAnimals.forEach(a => speedP2 += calcSpeed(a, p2Counts, p1Counts, isP2Losing, p2.activeAnimals.length));
+
+        let totalSpeed = speedP2 - speedP1; 
+        ropePosition += (totalSpeed * 5) / 60; // 60fps base
+
+        // --- GỬI ĐỒNG BỘ DÂY KÉO (SYNC) NẾU LÀ HOST ---
+        if (gameMode === 'online' && myPlayerNum === 1) {
+            hostSyncTimer += dt;
+            if (hostSyncTimer > 0.5) { // Đồng bộ mỗi 0.5s để mượt mà
+                conn.send({ type: 'SYNC', ropePos: ropePosition, p1Energy: p1.energy, p2Energy: p2.energy });
+                hostSyncTimer = 0;
+            }
+        }
+
+        // --- ĐIỀU KIỆN THẮNG ---
+        if (ropePosition <= 700 - WIN_DISTANCE) endGameLocal("Player 1 Thắng!", p1.color);
+        else if (ropePosition >= 700 + WIN_DISTANCE) endGameLocal(gameMode === 'ai' ? "MÁY (AI) Thắng!" : "Player 2 Thắng!", p2.color);
+    }
+
+    // ==========================================
+    // 9. VẼ ĐỒ HỌA CANVAS
+    // ==========================================
+    function drawGame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.setLineDash([10, 10]); ctx.beginPath();
+        ctx.moveTo(700, 100); ctx.lineTo(700, 500);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.2)"; ctx.lineWidth = 4; ctx.stroke();
+        ctx.setLineDash([]); 
+
+        ctx.beginPath(); ctx.moveTo(700 - WIN_DISTANCE, 150); ctx.lineTo(700 - WIN_DISTANCE, 450);
+        ctx.strokeStyle = p1.color; ctx.lineWidth = 4; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(700 + WIN_DISTANCE, 150); ctx.lineTo(700 + WIN_DISTANCE, 450);
+        ctx.strokeStyle = p2.color; ctx.stroke();
+
+        ctx.beginPath(); ctx.moveTo(100, 300); ctx.lineTo(1300, 300);
+        ctx.strokeStyle = "#deb887"; ctx.lineWidth = 14; ctx.lineCap = "round"; ctx.stroke();
+        
+        ctx.fillStyle = "#e74c3c";
+        ctx.fillRect(ropePosition - 10, 280, 20, 40);
+
+        const drawAnimals = (animals, direction) => {
+            const now = Date.now();
+            let renderList = animals.map((animal, index) => {
+                let lane = index % 5; 
+                let col = Math.floor(index / 5);
+                let staggerX = (lane === 1 || lane === 4) ? 15 : ((lane === 2 || lane === 3) ? -15 : 0);
+                let offset = 40 + (col * 45) + staggerX;
+                let x = direction === 'left' ? ropePosition - offset : ropePosition + offset;
+                let y = 300; 
+                if (lane === 0) y = 290; else if (lane === 1) y = 250; 
+                else if (lane === 2) y = 330; else if (lane === 3) y = 210; 
+                else if (lane === 4) y = 370; 
+
+                return { animal, x, y };
+            });
+
+            renderList.sort((a, b) => a.y - b.y);
+
+            renderList.forEach(item => {
+                let { animal, x, y } = item;
+                let lifeRatio = (now - animal.spawnTime) / animal.duration;
+
+                ctx.fillStyle = "rgba(0, 0, 0, 0.3)"; ctx.beginPath();
+                ctx.ellipse(x, y + 16, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+                ctx.font = "34px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                if (direction === 'right') {
+                    ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
+                    ctx.fillText(animal.icon, 0, 0); ctx.restore();
+                } else {
+                    ctx.fillText(animal.icon, x, y);
+                }
+
+                ctx.fillStyle = "rgba(255,255,255,0.3)"; ctx.fillRect(x - 15, y + 22, 30, 4);
+                ctx.fillStyle = direction === 'left' ? p1.color : p2.color;
+                ctx.fillRect(x - 15, y + 22, 30 * (1 - lifeRatio), 4);
+            });
+        };
+
+        drawAnimals(p1.activeAnimals, 'left');
+        drawAnimals(p2.activeAnimals, 'right');
+    }
+
+    // ==========================================
+    // 10. VÒNG LẶP & ĐIỀU KHIỂN LUỒNG GAME
+    // ==========================================
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+        if (isGameOver || isDrafting) return; 
+
+        if (!lastTime) lastTime = timestamp;
+        const dt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+
+        if (!isCountingDown) {
+            p1.energy += ENERGY_RATE * dt; 
+            p2.energy += ENERGY_RATE * dt;
+            updateEnergyUI();
+            
+            handleAI(dt);
+            updateGame(dt);
+        }
+        
+        drawGame();
+        loopId = requestAnimationFrame(gameLoop);
+    }
+
+    function endGameLocal(message, color) {
+        isGameOver = true;
+        document.getElementById('game-over').style.display = 'flex';
+        const winText = document.getElementById('winner-text');
+        winText.innerText = message; winText.style.color = color;
+    }
+
+    function startCountdown() {
+        isCountingDown = true;
+        const screen = document.getElementById('countdown-screen');
+        const text = document.getElementById('countdown-text');
+        screen.style.display = 'flex';
+        
+        let count = 5;
+        text.innerText = count;
+
+        const interval = setInterval(() => {
+            count--;
+            if (count > 0) {
+                text.innerText = count;
+            } else if (count === 0) {
+                text.innerText = "BẮT ĐẦU!";
+            } else {
+                clearInterval(interval);
+                screen.style.display = 'none';
+                isCountingDown = false;
+            }
+        }, 1000);
+    }
+
+    window.resetGame = (backToDraft = true, sendNetwork = true) => {
+        if (gameMode === 'online' && sendNetwork) {
+            if (myPlayerNum === 1) { // Chỉ Host mới có quyền Restart
+                conn.send({ type: 'RESTART', backToDraft: backToDraft });
+            }
+        }
+
+        if (backToDraft) { startDrafting(); return; }
+        
+        isGameOver = false; ropePosition = 700;
+        p1.energy = 0; p1.activeAnimals = []; p1.spent = 0;
+        p2.energy = 0; p2.activeAnimals = []; p2.spent = 0;
+        aiTargetSlot = -1; aiActionTimer = 0;
+        lastTime = 0;
+        initHands();
+        document.getElementById('game-over').style.display = 'none';
+        
+        updateEnergyUI();
+        startCountdown();
+
+        cancelAnimationFrame(loopId);
+        loopId = requestAnimationFrame(gameLoop);
+    };
+
+    window.goToMainMenu = () => {
+        cancelAnimationFrame(loopId);
+        if (peer) { peer.destroy(); peer = null; }
+        if (conn) { conn.close(); conn = null; }
+        
+        document.getElementById('game-over').style.display = 'none';
+        document.getElementById('draft-screen').style.display = 'none';
+        document.getElementById('online-status').style.display = 'none';
+        document.getElementById('start-screen').style.display = 'flex';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    // ==========================================
+    // 11. CÁC HÀM THƯ VIỆN & UI KHÁC
+    // ==========================================
+    window.openLibrary = () => {
+        document.getElementById('library-screen').style.display = 'flex';
+        const grid = document.getElementById('lib-grid');
+        grid.innerHTML = '';
+        let sortedTypes = [...ANIMAL_TYPES].sort((a, b) => ANIMAL_DATA[a].cost - ANIMAL_DATA[b].cost);
+        sortedTypes.forEach(type => {
+            const data = ANIMAL_DATA[type];
+            const card = document.createElement('div');
+            card.className = 'card lib-card';
+            card.style.borderBottom = `6px solid ${data.color}`;
+            card.style.boxShadow = `0 4px 10px ${data.color}40`;
+            card.innerHTML = `
+                <div class="card-cost" style="background-color: ${data.color}; color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.8);">⚡ ${data.cost}</div>
+                <div class="card-icon">${data.icon}</div>
+                <div class="card-name">${type}</div>
+            `;
+            card.onclick = () => {
+                const detailPanel = document.getElementById('lib-detail');
+                detailPanel.style.display = 'flex';
+                detailPanel.style.borderColor = data.color;
+                detailPanel.style.boxShadow = `0 0 30px ${data.color}30`;
+                let eff = ((data.speed * (data.duration / 1000)) / data.cost).toFixed(2); 
+                detailPanel.innerHTML = `
+                    <div class="lib-detail-icon">${data.icon}</div>
+                    <div class="lib-detail-name" style="color: ${data.color}">${type}</div>
+                    <div class="lib-detail-rarity" style="background-color: ${data.color};">CẤP: ${data.rarity}</div>
+                    <div class="lib-detail-stats">
+                        <div class="lib-stat-item"><span class="lib-stat-label">Tiêu hao</span><span class="lib-stat-val">⚡ ${data.cost} NL</span></div>
+                        <div class="lib-stat-item"><span class="lib-stat-label">Tốc độ cơ bản</span><span class="lib-stat-val">🏃 ${data.speed} m/s</span></div>
+                        <div class="lib-stat-item"><span class="lib-stat-label">Thời gian sống</span><span class="lib-stat-val">⏳ ${data.duration/1000}s</span></div>
+                        <div class="lib-stat-item"><span class="lib-stat-label">Hiệu suất gốc</span><span class="lib-stat-val lib-eff-val" style="color: ${data.color}">${eff} m / NL</span></div>
+                    </div>
+                    <div class="lib-section-title">Nội tại / Khắc chế</div><div class="lib-desc">${data.desc}</div>
+                    <div class="lib-section-title">💡 Mẹo Chiến Thuật</div><div class="lib-tactics">${data.tactics}</div>
+                `;
+            };
+            grid.appendChild(card);
+        });
+    };
+    
+    window.closeLibrary = () => {
+        document.getElementById('library-screen').style.display = 'none';
+        document.getElementById('lib-detail').style.display = 'none';
+    };
+
+</script>
+</body>
+</html>
